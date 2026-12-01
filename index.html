@@ -210,6 +210,12 @@
                         }
                     </style>
             
+<style>
+.mct-gps-control { max-width: 170px; font-family: system-ui, sans-serif; }
+.mct-gps-button { background: #fff; border: 2px solid rgba(0,0,0,.25); border-radius: 6px; color: #184b7b; font-weight: 700; font-size: 14px; padding: 9px 10px; min-height: 44px; cursor: pointer; box-shadow: 0 1px 4px #0002; }
+.mct-gps-button[aria-pressed="true"] { background: #e8f3ff; border-color: #1677d2; }
+.mct-gps-status:not(:empty) { margin-top: 4px; background: rgba(255,255,255,.96); border-radius: 4px; padding: 6px; color: #25384c; font-size: 11px; line-height: 1.4; box-shadow: 0 1px 4px #0002; }
+</style>
 </head>
 <body>
     
@@ -947,5 +953,61 @@
             ).addTo(map_1c538bcd00177522f73359abdd13e502);
 
         
+(function(map) {
+  'use strict';
+  let watchId = null, generation = 0, marker = null, accuracyCircle = null, firstFix = true;
+  let button, status;
+  const control = L.control({position: 'topleft'});
+  function setStatus(message) { status.textContent = message; }
+  function stop(message) {
+    generation++;
+    if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+    if (marker) { map.removeLayer(marker); marker = null; }
+    if (accuracyCircle) { map.removeLayer(accuracyCircle); accuracyCircle = null; }
+    button.setAttribute('aria-pressed', 'false');
+    button.textContent = '◎ 現在地';
+    setStatus(message || '');
+  }
+  function start() {
+    if (!window.isSecureContext || !navigator.geolocation) {
+      setStatus('HTTPSの公開ページと対応ブラウザで開いてください。'); return;
+    }
+    firstFix = true;
+    const request = ++generation;
+    button.setAttribute('aria-pressed', 'true');
+    button.textContent = '■ 現在地を停止';
+    setStatus('位置情報を取得中…');
+    try {
+      watchId = navigator.geolocation.watchPosition(function(pos) {
+        if (request !== generation) return;
+        const ll = L.latLng(pos.coords.latitude, pos.coords.longitude);
+        const acc = Math.max(0, pos.coords.accuracy);
+        if (!accuracyCircle) accuracyCircle = L.circle(ll, {radius: acc, color: '#1677d2', weight: 1, fillColor: '#1677d2', fillOpacity: 0.13, interactive: false}).addTo(map);
+        else accuracyCircle.setLatLng(ll).setRadius(acc);
+        if (!marker) marker = L.circleMarker(ll, {radius: 8, color: '#fff', weight: 3, fillColor: '#1677d2', fillOpacity: 1}).addTo(map).bindTooltip('現在地');
+        else marker.setLatLng(ll);
+        marker.bringToFront();
+        if (firstFix) { map.setView(ll, Math.max(map.getZoom(), Math.min(16, map.getMaxZoom())), {animate: false}); firstFix = false; }
+        setStatus('現在地を表示中（推定精度 約' + Math.round(acc) + 'm）');
+      }, function(err) {
+        if (request !== generation) return;
+        if (err.code === 1) { stop('位置情報の利用を許可してください。'); }
+        else { setStatus(err.code === 3 ? '取得に時間がかかっています。屋外で再試行できます。' : '位置情報を取得できません。電波・端末設定を確認してください。'); }
+      }, {enableHighAccuracy: true, maximumAge: 0, timeout: 20000});
+    } catch (e) { stop('位置情報を取得できません。端末設定を確認してください。'); }
+  }
+  control.onAdd = function() {
+    const box = L.DomUtil.create('div', 'mct-gps-control');
+    button = L.DomUtil.create('button', 'mct-gps-button', box);
+    button.type = 'button'; button.textContent = '◎ 現在地'; button.setAttribute('aria-pressed', 'false');
+    status = L.DomUtil.create('div', 'mct-gps-status', box); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
+    L.DomEvent.disableClickPropagation(box); L.DomEvent.disableScrollPropagation(box);
+    L.DomEvent.on(button, 'click', function(e) { L.DomEvent.stop(e); if (watchId !== null) stop(); else start(); });
+    return box;
+  };
+  control.addTo(map);
+  window.addEventListener('pagehide', function() { if (watchId !== null) stop(); });
+})(map_1c538bcd00177522f73359abdd13e502);
+
 </script>
 </html>
