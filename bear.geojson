@@ -1,4 +1,33 @@
 {
   "type": "FeatureCollection",
-  "features": []
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          141.8239474,
+          40.2433873
+        ]
+      },
+      "properties": {
+        "id": "101dc521-a70c-4483-b509-7cce5b7dc66f",
+        "kind": "目撃",
+        "date": "2026-12-02",
+        "time": "15:30",
+        "title": "麦生",
+        "count": "1頭",
+        "age": "成獣",
+        "behavior": "逃走",
+        "source": "住民等からの通報",
+        "agency": "久慈市",
+        "reference": "",
+        "verification": "確認済み",
+        "note": "",
+        "coordSource": "地図指定",
+        "accuracy": null,
+        "updated": "2026-12-02T13:20:18.428Z"
+      }
+    }
+  ]
 }
