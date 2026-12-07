@@ -258,7 +258,7 @@
                 "https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png",
                 {
   "minZoom": 0,
-  "maxZoom": 18,
+  "maxZoom": 20,
   "maxNativeZoom": 18,
   "noWrap": false,
   "attribution": "\u5730\u7406\u9662\u30bf\u30a4\u30eb\uff08\u6de1\u8272\u5730\u56f3\uff09",
@@ -348,18 +348,24 @@
     
             // Additional GSI background maps. Keep all vector overlays independent.
             const mctStdLayer = L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png', {
-                minZoom: 2, maxZoom: 18, maxNativeZoom: 18,
+                minZoom: 2, maxZoom: 20, maxNativeZoom: 18,
                 attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院（標準地図）</a>'
             });
             const mctPhotoLayer = L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg', {
-                minZoom: 2, maxZoom: 18, maxNativeZoom: 18,
+                minZoom: 2, maxZoom: 20, maxNativeZoom: 18,
                 attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院（写真）</a> / Landsat8画像（GSI,TSIC,GEO Grid/AIST）, Landsat8画像（courtesy of the U.S. Geological Survey）, 海底地形（GEBCO） / NASA LP DAAC, USGS EROS'
+            });
+            // OpenStreetMap: optional, interactive use only; no offline prefetch.
+            const mctOsmLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                minZoom: 0, maxZoom: 20, maxNativeZoom: 19,
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
             });
             var layer_control_a6d3c64fe33b982ab3f040caa1f4857a_layers = {
                 base_layers : {
                     "\u5730\u7406\u9662\u6de1\u8272\u5730\u56f3" : tile_layer_90be2dc0a215f1bc464e7cdad5c5dab8,
                     "地理院航空写真・衛星画像" : mctPhotoLayer,
                     "地理院標準地図" : mctStdLayer,
+                    "OpenStreetMap（建物・施設詳細）" : mctOsmLayer,
                 },
                 overlays :  {
                     "久慈広域（旧・参考）：\u884c\u653f\u533a\u57df\uff082025\uff09" : geo_json_a16e89883bf31054dcaa12614a45f52f,
@@ -392,8 +398,8 @@ const main=L.layerGroup([
 const detour=L.geoJSON(detourData,{pane:'mct-route-detour',style:f=>({...lineStyle(f),weight:4,dashArray:'7 5'}),interactive:false}).addTo(map);
 const routeBounds=L.geoJSON(mainData).getBounds();
 control.addOverlay(main,'MCT本線（全線・区域別色分け）');control.addOverlay(detour,'MCT迂回路（全線・破線）');
-const info=L.control({position:'bottomright'});let status;info.onAdd=()=>{const box=L.DomUtil.create('div');box.style.cssText='background:white;color:#222;padding:6px 8px;max-width:min(220px,55vw);font:11px/1.35 sans-serif;border:1px solid #999;border-radius:5px';const title=document.createElement('strong');title.textContent='全線４色表示 v2（参考）';box.append(title);const rows=[['#dc2828','自然公園・国有林野の重複'],['#e9a52d','自然公園地域のみ'],['#389653','国有林野のみ'],['#3479db','提供データの両区域外']];for(const [color,label] of rows){const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;gap:6px;margin:2px 0';const sw=document.createElement('span');sw.style.cssText='width:22px;flex:none;border-top:4px solid '+color;row.append(sw,document.createTextNode(label));box.append(row);}const d=document.createElement('div');d.textContent='実線：本線 ／ 破線：迂回路。拡大して区間を確認';box.append(d);status=document.createElement('div');status.style.cssText='font-size:10px;margin-top:4px;color:#555';status.textContent='国有林野2024・自然公園地域2015。最新の国立公園指定区域・管理責任を示すものではありません。';box.append(status);L.DomEvent.disableClickPropagation(box);L.DomEvent.disableScrollPropagation(box);return box;};info.addTo(map);
-function layer(file,label,color,show){const l=L.geoJSON(null,{style:{color,weight:1,fillOpacity:.20},onEachFeature:(f,x)=>{const t=document.createElement('span');t.textContent=[f.properties.name||label,f.properties.source_year?'原典年：'+f.properties.source_year:'',f.properties.municipalities_original||''].filter(Boolean).join(' ／ ');x.bindTooltip(t);}});let loaded=false,busy=false;function load(){if(loaded||busy)return;busy=true;fetch('./'+file+'.geojson').then(r=>{if(!r.ok)throw Error(r.status);return r.json();}).then(d=>{l.addData(d);loaded=true;}).catch(()=>{status.textContent='区域データ読込失敗：'+label+'。未表示は区域外を意味しません。';}).finally(()=>{busy=false;});}l.on('add',load);control.addOverlay(l,label);if(show)l.addTo(map);}
+const info=L.control({position:'bottomright'});let status,statusToggle;info.onAdd=()=>{const box=L.DomUtil.create('details','mct-route-legend');box.style.cssText='background:white;color:#222;max-width:min(245px,70vw);font:12px/1.4 sans-serif;border:1px solid #999;border-radius:6px;box-shadow:0 1px 5px #0003';const toggle=document.createElement('summary');toggle.textContent='凡例';toggle.style.cssText='cursor:pointer;min-height:44px;box-sizing:border-box;padding:12px 14px;font-weight:bold;user-select:none;touch-action:manipulation';box.append(toggle);statusToggle=toggle;const body=document.createElement('div');body.style.cssText='padding:0 10px 10px;max-height:40vh;overflow:auto';box.append(body);const title=document.createElement('strong');title.textContent='全線４色表示 v2（参考）';body.append(title);const rows=[['#dc2828','自然公園・国有林野の重複'],['#e9a52d','自然公園地域のみ'],['#389653','国有林野のみ'],['#3479db','提供データの両区域外']];for(const [color,label] of rows){const row=document.createElement('div');row.style.cssText='display:flex;align-items:center;gap:6px;margin:2px 0';const sw=document.createElement('span');sw.style.cssText='width:22px;flex:none;border-top:4px solid '+color;row.append(sw,document.createTextNode(label));body.append(row);}const d=document.createElement('div');d.textContent='実線：本線 ／ 破線：迂回路。拡大して区間を確認';body.append(d);status=document.createElement('div');status.style.cssText='font-size:10px;margin-top:4px;color:#555';status.textContent='国有林野2024・自然公園地域2015。最新の国立公園指定区域・管理責任を示すものではありません。';body.append(status);status.setAttribute('role','status');L.DomEvent.disableClickPropagation(box);L.DomEvent.disableScrollPropagation(box);return box;};info.addTo(map);
+function layer(file,label,color,show){const l=L.geoJSON(null,{style:{color,weight:1,fillOpacity:.20},onEachFeature:(f,x)=>{const t=document.createElement('span');t.textContent=[f.properties.name||label,f.properties.source_year?'原典年：'+f.properties.source_year:'',f.properties.municipalities_original||''].filter(Boolean).join(' ／ ');x.bindTooltip(t);}});let loaded=false,busy=false;function load(){if(loaded||busy)return;busy=true;fetch('./'+file+'.geojson').then(r=>{if(!r.ok)throw Error(r.status);return r.json();}).then(d=>{l.addData(d);loaded=true;}).catch(()=>{status.textContent='区域データ読込失敗：'+label+'。未表示は区域外を意味しません。';statusToggle.textContent='凡例（区域読込エラー）';}).finally(()=>{busy=false;});}l.on('add',load);control.addOverlay(l,label);if(show)l.addTo(map);}
 layer('mct_forest','国有林野・林班（４県沿線・2024）','#267841',true);
 layer('mct_park_11','自然公園地域（４県沿線・2015・参考）','#e9a52d',true);
 layer('mct_park_12','特別地域（４県沿線・参考）','#f2c04f',false);
