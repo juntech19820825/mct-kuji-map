@@ -271,7 +271,7 @@
             );
         
     
-            tile_layer_90be2dc0a215f1bc464e7cdad5c5dab8.addTo(map_1c538bcd00177522f73359abdd13e502);
+            // Default background is OpenStreetMap, initialized below.
         
     
         function geo_json_a16e89883bf31054dcaa12614a45f52f_styler(feature) {
@@ -360,6 +360,7 @@
                 minZoom: 0, maxZoom: 20, maxNativeZoom: 19,
                 attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
             });
+            mctOsmLayer.addTo(map_1c538bcd00177522f73359abdd13e502);
             var layer_control_a6d3c64fe33b982ab3f040caa1f4857a_layers = {
                 base_layers : {
                     "\u5730\u7406\u9662\u6de1\u8272\u5730\u56f3" : tile_layer_90be2dc0a215f1bc464e7cdad5c5dab8,
