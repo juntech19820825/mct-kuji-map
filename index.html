@@ -346,9 +346,20 @@
             );
         
     
+            // Additional GSI background maps. Keep all vector overlays independent.
+            const mctStdLayer = L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png', {
+                minZoom: 2, maxZoom: 18, maxNativeZoom: 18,
+                attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院（標準地図）</a>'
+            });
+            const mctPhotoLayer = L.tileLayer('https://cyberjapandata.gsi.go.jp/xyz/seamlessphoto/{z}/{x}/{y}.jpg', {
+                minZoom: 2, maxZoom: 18, maxNativeZoom: 18,
+                attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院（写真）</a> / Landsat8画像（GSI,TSIC,GEO Grid/AIST）, Landsat8画像（courtesy of the U.S. Geological Survey）, 海底地形（GEBCO） / NASA LP DAAC, USGS EROS'
+            });
             var layer_control_a6d3c64fe33b982ab3f040caa1f4857a_layers = {
                 base_layers : {
                     "\u5730\u7406\u9662\u6de1\u8272\u5730\u56f3" : tile_layer_90be2dc0a215f1bc464e7cdad5c5dab8,
+                    "地理院航空写真・衛星画像" : mctPhotoLayer,
+                    "地理院標準地図" : mctStdLayer,
                 },
                 overlays :  {
                     "久慈広域（旧・参考）：\u884c\u653f\u533a\u57df\uff082025\uff09" : geo_json_a16e89883bf31054dcaa12614a45f52f,
