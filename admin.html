@@ -601,7 +601,7 @@ const extra=el('details');extra.append(el('summary','熊の種別・登録機関
 ctl.onAdd=()=>{L.DomEvent.disableClickPropagation(panel);L.DomEvent.disableScrollPropagation(panel);return panel;};ctl.addTo(map);
 let db=null, privateChannel=null, privateUser=null;
 function message(t){status.textContent=t;}
-function clear(){epoch++;rows={survey:[],bear:[]};access={organizations:[],system_admin:false};map.closePopup();if(editor.open)editor.close();if(list.open)list.close();if(photo.open)photo.close();if(pick){pick=null;map._mctSurveyPicking=false;map._mctBearPicking=false;map.getContainer().style.cursor='';}render();}
+function clear(){epoch++;resetPlaceSearch();rows={survey:[],bear:[]};access={organizations:[],system_admin:false};map.closePopup();if(editor.open)editor.close();if(list.open)list.close();if(photo.open)photo.close();if(pick){pick=null;map._mctSurveyPicking=false;map._mctBearPicking=false;map.getContainer().style.cursor='';}render();}
 function requireOK(r){if(r.error)throw Error(r.error.message);return r.data;}
 function orgRole(r){return access.organizations.find(o=>o.id===r.organization_id)?.role;}
 function editable(r){return admin&&!!session&&(orgRole(r)==='manager'||(orgRole(r)==='editor'&&r.created_by===session.user.id&&r.publication_status==='draft'));}
@@ -690,6 +690,36 @@ function openEditor(k,r=null){if(!session||!access.organizations.length||r&&!edi
 }
 function finishPick(p){if(!pick)return;const cb=pick.finish;pick=null;map._mctSurveyPicking=false;map._mctBearPicking=false;map.getContainer().style.cursor='';showActions();cb(p);refresh();}
 map.on('click',e=>{if(pick)finishPick(e.latlng);});
+// MCT place search: independent of cloud writes and access control.
+const searchDialog=dialog(), searchCtl=L.control({position:'topright'});
+let searchPin=null, searchAbort=null, searchSeq=0;
+const searchPanel=el('div');
+const searchOpen=btn('⌕ 場所検索',()=>{if(!searchDialog.open)searchDialog.showModal();});
+searchOpen.setAttribute('aria-label','地名・住所・地点検索');
+searchPanel.append(searchOpen);
+searchCtl.onAdd=()=>{L.DomEvent.disableClickPropagation(searchPanel);L.DomEvent.disableScrollPropagation(searchPanel);return searchPanel;};
+searchCtl.addTo(map);
+const searchForm=el('form'),searchMode=el('select'),searchInput=el('input'),searchGo=el('button','検索','mct-survey-btn primary'),searchMsg=el('p','','ms-status'),searchResults=el('div');
+searchInput.type='search';searchInput.required=true;searchInput.maxLength=150;searchInput.autocomplete='off';searchInput.setAttribute('aria-label','検索語');searchGo.type='submit';searchMsg.setAttribute('role','status');
+options(searchMode,[['place','地名・住所・施設名（外部検索）'],['records','登録済み地点名（内部検索）'],['coords','緯度・経度']]);
+const searchHelp=el('p','','ms-note');
+function cancelPlaceSearch(){searchSeq++;if(searchAbort){searchAbort.abort();searchAbort=null;}searchGo.disabled=false;}
+function clearSearchPin(){if(searchPin){map.removeLayer(searchPin);searchPin=null;}}
+function resetPlaceSearch(){cancelPlaceSearch();searchResults.replaceChildren();searchMsg.textContent='';searchInput.value='';clearSearchPin();if(searchDialog.open)searchDialog.close();}
+function setupSearchMode(){cancelPlaceSearch();searchResults.replaceChildren();searchMsg.textContent='';const mode=searchMode.value;searchInput.placeholder=mode==='place'?'例：久慈市 麦生':mode==='records'?'例：三崎漁港、倒木、宇部町':'例：40.1900, 141.7750';searchHelp.textContent=mode==='place'?'国土地理院の地名検索サービス（試験利用）に検索語を送信します。公開地名・施設名のみ入力し、個人情報や非公開情報は入力しないでください。':mode==='records'?'閲覧権限のある取得済み情報を端末内で検索します。熊情報は表示期間外も対象です。': '緯度、経度の順に十進度で入力してください。外部送信はありません。';}
+searchMode.onchange=setupSearchMode;
+searchForm.append(el('label','検索方法'),searchMode,el('label','検索語'),searchInput,searchHelp,searchGo,btn('閉じる',()=>searchDialog.close()),btn('検索ピンを消す',clearSearchPin),searchMsg,searchResults);
+searchDialog.append(el('h2','場所検索'),searchForm);setupSearchMode();
+searchDialog.addEventListener('close',()=>{cancelPlaceSearch();searchResults.replaceChildren();searchMsg.textContent='';});
+function validSearchCoords(a,b){return Number.isFinite(a)&&Number.isFinite(b)&&Math.abs(a)<=90&&Math.abs(b)<=180;}
+function searchJump(a,b,title,record){if(!validSearchCoords(a,b))return;clearSearchPin();searchDialog.close();if(record){const {k,id}=record;const r=rows[k].find(x=>x.id===id&&x.publication_status!=='archived');if(!r)return;if(k==='bear'){if(!bearVisible(r)){period.value='all';kindFilter.value=agencyFilter.value='all';render();}if(!map.hasLayer(bears))bears.addTo(map);}else if(!map.hasLayer(surveys))surveys.addTo(map);map.setView([r.latitude,r.longitude],Math.max(15,map.getZoom()));return;}map.setView([a,b],Math.max(15,map.getZoom()));searchPin=L.circleMarker([a,b],{radius:9,color:'#1565c0',weight:3,fillColor:'#ffffff',fillOpacity:.8,interactive:false}).addTo(map);}
+function addSearchResult(title,a,b,record=null,detail=''){if(!validSearchCoords(a,b))return;const box=el('div',undefined,'ms-item'),button=btn(title,()=>searchJump(a,b,title,record));button.style.cssText='width:100%;text-align:left;overflow-wrap:anywhere';box.append(button,el('p',detail||`${a.toFixed(5)}, ${b.toFixed(5)}`,'ms-note'));searchResults.append(box);}
+const normSearch=s=>String(s??'').normalize('NFKC').toLowerCase().replace(/\s+/g,'');
+searchForm.onsubmit=async e=>{e.preventDefault();cancelPlaceSearch();searchResults.replaceChildren();const q=searchInput.value.trim();if(!q){searchMsg.textContent='検索語を入力してください。';return;}const seq=searchSeq,mode=searchMode.value;searchMsg.textContent='検索中…';
+ if(mode==='coords'){const a=q.normalize('NFKC').split(/[,、\s]+/).filter(Boolean).map(Number);if(a.length!==2||!validSearchCoords(a[0],a[1])){searchMsg.textContent='緯度・経度を正しく入力してください。';return;}addSearchResult('指定座標へ移動',a[0],a[1]);searchMsg.textContent='1件';return;}
+ if(mode==='records'){let total=0;const needle=normSearch(q);for(const k of ['survey','bear'])for(const r of rows[k]){if(r.publication_status==='archived'||!validSearchCoords(r.latitude,r.longitude))continue;if(!normSearch([r.title,label(r,k),k==='bear'?r.agency:'',k==='bear'?r.sighting_date:r.survey_date].join(' ')).includes(needle))continue;total++;if(total<=50)addSearchResult(label(r,k)+'｜'+(r.title||'地点名なし'),r.latitude,r.longitude,{k,id:r.id},(k==='bear'?r.sighting_date:r.survey_date)||'日付不明');}searchMsg.textContent=total?`${total}件${total>50?'（先頭50件）':''}。期間外の熊情報を選ぶと全期間表示に切り替わります。`:'該当する登録情報がありません。';return;}
+ searchGo.disabled=true;const ctrl=new AbortController();searchAbort=ctrl;const timeout=setTimeout(()=>ctrl.abort(),10000);try{const url=new URL('https://msearch.gsi.go.jp/address-search/AddressSearch');url.searchParams.set('q',q);const res=await fetch(url,{signal:ctrl.signal,credentials:'omit',referrerPolicy:'no-referrer'});if(!res.ok)throw Error('HTTP '+res.status);const data=await res.json();if(seq!==searchSeq)return;if(!Array.isArray(data))throw Error('検索応答形式が異なります');let n=0;for(const r of data){const c=r?.geometry?.coordinates;if(!Array.isArray(c)||!validSearchCoords(c[1],c[0]))continue;addSearchResult(String(r?.properties?.title||'名称なし'),c[1],c[0]);if(++n>=30)break;}searchMsg.textContent=n?`${n}件（最大30件）・出典：国土地理院。地点は概略の場合があります。`:'候補なし。市町村名を加えるか、地名・住所の表記を変えてください。';}catch(err){if(seq===searchSeq)searchMsg.textContent='地名検索に接続できませんでした。登録済み地点名または緯度・経度検索をご利用ください。';}finally{clearTimeout(timeout);if(seq===searchSeq){searchAbort=null;searchGo.disabled=false;}}};
+
 try{if(!window.supabase)throw Error('Supabase SDKを読み込めません');db=window.supabase.createClient('https://yculseidbphewhpzknpm.supabase.co','sb_publishable_DGAmVK3XW0DkiROOWqcLKw_cX6Tr3R6',{auth:{persistSession:admin,autoRefreshToken:admin,detectSessionInUrl:false,storageKey:admin?'mct-cloud-admin-auth-v1':'mct-cloud-public-auth-v1'}});showActions();if(admin){configureLogin();db.auth.onAuthStateChange((event,s)=>{const changed=session?.user.id!==s?.user.id;session=s;setTimeout(()=>{if(changed){clear();showActions();}syncPrivate();if(session)refresh();else message('ログインしてください');},0);});}else refresh();subscribe();setInterval(()=>{if(!document.hidden)refresh();},30000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh();});}catch(e){message('接続準備失敗：'+e.message);}
 })(map_1c538bcd00177522f73359abdd13e502,layer_control_a6d3c64fe33b982ab3f040caa1f4857a,true);
 
