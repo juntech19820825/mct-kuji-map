@@ -596,7 +596,7 @@ const ctl=L.control({position:'topleft'}), panel=el('div',undefined,'bear-map-fi
 status.setAttribute('role','status');status.setAttribute('aria-live','polite');
 const period=el('select'),kindFilter=el('select'),agencyFilter=el('select'),count=el('div','','bear-map-count');
 function options(select,items){select.replaceChildren();for(const [v,t] of items){const o=el('option',t);o.value=v;select.append(o);}}
-options(period,[['1','本日'],['3','直近3日'],['7','直近7日'],['30','直近30日'],['90','直近90日'],['365','直近1年'],['all','全期間'],['off','非表示']]);period.value='7';options(kindFilter,[['all','すべての種別'],['sighting','目撃'],['trace','痕跡']]);options(agencyFilter,[['all','すべての登録機関']]);
+options(period,[['1','本日'],['3','直近3日'],['7','直近7日'],['30','直近30日'],['90','直近90日'],['365','直近1年'],['all','全期間'],['off','非表示']]);period.value='3';options(kindFilter,[['all','すべての種別'],['sighting','目撃'],['trace','痕跡']]);options(agencyFilter,[['all','すべての登録機関']]);
 const extra=el('details');extra.append(el('summary','熊の種別・登録機関'),kindFilter,agencyFilter);panel.append(el('strong',admin?'MCT 管理用（試験版）':'MCT 閲覧用（試験版）'),status,actions,el('strong','🐻 熊目撃情報'),period,count,extra,el('div','情報なし＝安全ではありません','bear-map-warning'));
 ctl.onAdd=()=>{L.DomEvent.disableClickPropagation(panel);L.DomEvent.disableScrollPropagation(panel);return panel;};ctl.addTo(map);
 let db=null, privateChannel=null, privateUser=null;
