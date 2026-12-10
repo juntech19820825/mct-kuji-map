@@ -233,6 +233,11 @@
 .mct-photo-dialog{box-sizing:border-box;width:min(96vw,1200px);height:90vh;height:90dvh;max-width:none;max-height:none;padding:0;margin:auto;border:0;border-radius:12px;overflow:hidden;background:#17212a;color:#fff;font:14px/1.4 system-ui}.mct-photo-dialog[open]{display:flex;flex-direction:column}.mct-photo-dialog::backdrop{background:#000b}.mct-photo-header{display:flex;align-items:center;gap:8px;padding:8px 10px;flex:none}.mct-photo-title{flex:1;min-width:0;overflow-wrap:anywhere;font-size:15px;font-weight:700}.mct-photo-dialog button{min-height:44px;min-width:44px;border:1px solid #7f8e9a;border-radius:6px;padding:7px 11px;background:#283845;color:white;font:600 14px system-ui;cursor:pointer;touch-action:manipulation}.mct-photo-dialog button:disabled{opacity:.4;cursor:default}.mct-photo-controls{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;padding:8px;flex:none;background:#202e39}.mct-photo-viewport{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;background:#111820;touch-action:pan-x pan-y}.mct-photo-stage{display:grid;place-items:center;min-width:100%;min-height:100%}.mct-photo-stage img{display:block;max-width:none!important;max-height:none!important;object-fit:contain;user-select:none;-webkit-user-drag:none}.mct-photo-meta{font-size:12px;text-align:center;padding:6px 8px;flex:none;color:#d3dce4}.mct-photo-zoom{min-width:48px;text-align:center;font-variant-numeric:tabular-nums}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+
+.mct-nav-safety{border-top:1px solid #c9d4da;margin-top:5px;padding-top:5px;font-size:12px;overflow-wrap:anywhere}.mct-nav-safety [data-tone="danger"]{color:#a11813;font-weight:700}.mct-nav-safety [data-tone="warn"]{color:#875000;font-weight:700}.mct-nav-safety details{margin-top:5px}.mct-nav-safety summary{cursor:pointer;font-weight:600}.mct-nav-safety-note{font-size:11px;color:#46525e;margin-top:4px}.mct-nav-bear-entry{border-top:1px solid #d2dce1;margin-top:5px;padding-top:5px}.mct-nav-bear-entry button{font-size:11px;min-height:32px;padding:2px 5px}
+.mct-nav-panel{box-sizing:border-box;width:min(248px,62vw);background:rgba(255,255,255,.97);border:1px solid #8da5b4;border-radius:8px;padding:8px;color:#173747;box-shadow:0 1px 6px #0003;font:12px/1.4 system-ui,sans-serif;max-height:36vh;overflow:auto}.mct-nav-panel[hidden]{display:none!important}.mct-nav-head{display:flex;align-items:center;justify-content:space-between;gap:6px;font-weight:700}.mct-nav-head button{font-size:12px;padding:3px 7px;min-height:32px}.mct-nav-route{font-size:11px;overflow-wrap:anywhere;margin:4px 0}.mct-nav-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:5px 0}.mct-nav-cell{background:#eef5f8;padding:5px;border-radius:4px;min-width:0}.mct-nav-cell small{display:block;font-size:10px}.mct-nav-cell strong{display:block;font-size:15px;overflow-wrap:anywhere}.mct-nav-status{font-size:11px;color:#714b20}.mct-nav-progress{width:100%;height:9px;accent-color:#297b5b}.mct-nav-progress[hidden]{display:none!important}@media(max-width:600px){.mct-nav-panel{width:min(228px,61vw);max-height:31vh;padding:6px}.mct-nav-cell strong{font-size:13px}}
+</style>
 </head>
 <body>
     
@@ -454,12 +459,12 @@ map.fitBounds(routeBounds,{padding:[15,15]});
         else marker.setLatLng(ll);
         marker.bringToFront();
         if (firstFix) { map.setView(ll, Math.max(map.getZoom(), Math.min(16, map.getMaxZoom())), {animate: false}); firstFix = false; }
-        const altitude=pos.coords.altitude; map.fire('mct:gps',{fix:{lat:ll.lat,lng:ll.lng,accuracy:acc,altitude}});
+        const altitude=pos.coords.altitude; map.fire('mct:gps',{fix:{lat:ll.lat,lng:ll.lng,accuracy:acc,altitude,timestamp:Number.isFinite(pos.timestamp)?pos.timestamp:Date.now()}});
         setStatus('現在地を表示中（推定精度 約' + Math.round(acc) + 'm）'+(Number.isFinite(altitude)?' GPS高度 '+Math.round(altitude)+'m':''));
       }, function(err) {
         if (request !== generation) return;
         if (err.code === 1) { stop('位置情報の利用を許可してください。'); }
-        else { setStatus(err.code === 3 ? '取得に時間がかかっています。屋外で再試行できます。' : '位置情報を取得できません。電波・端末設定を確認してください。'); }
+        else { map.fire('mct:gps',{fix:null}); setStatus(err.code === 3 ? '取得に時間がかかっています。屋外で再試行できます。' : '位置情報を取得できません。電波・端末設定を確認してください。'); }
       }, {enableHighAccuracy: true, maximumAge: 0, timeout: 20000});
     } catch (e) { stop('位置情報を取得できません。端末設定を確認してください。'); }
   }
@@ -507,7 +512,7 @@ function pathBetween(t,a,b){const lo=Math.min(a,b),hi=Math.max(a,b),p=t.points,a
 function gradeClass(p){const a=Math.abs(p);return a<5?0:a<10?1:a<20?2:a<30?3:4;}
 function elevationAt(t,d){const s=t.samples,i=indexAt(s,d,0),b=s[i];if(Math.abs(b[0]-d)<.001)return b[1];if(i===0||!b[2]||s[i-1][1]===null||b[1]===null)return null;const a=s[i-1];return a[1]+(b[1]-a[1])*(d-a[0])/(b[0]-a[0]);}
 function summarize(t,start,end){const low=Math.min(start,end),high=Math.max(start,end),rev=start>end;let up=0,down=0,known=0,unknown=0;const pieces=[],s=t.samples;let i=Math.max(1,indexAt(s,low,0));while(i<s.length&&s[i-1][0]<high){const a=s[i-1],b=s[i++],l=Math.max(low,a[0]),h=Math.min(high,b[0]);if(h<=l)continue;let z1=null,z2=null;if(b[2]&&a[1]!==null&&b[1]!==null){const f=(b[1]-a[1])/(b[0]-a[0]);z1=a[1]+f*(l-a[0]);z2=a[1]+f*(h-a[0]);known+=h-l;}else unknown+=h-l;pieces.push({a:l,b:h,z1,z2});}if(rev)pieces.reverse();const ordered=pieces.map(p=>rev?{a:p.b,b:p.a,z1:p.z2,z2:p.z1}:p);for(const p of ordered){if(p.z1===null||p.z2===null)continue;const dz=p.z2-p.z1;up+=Math.max(0,dz);down+=Math.max(0,-dz);}let lowest=Infinity,highest=-Infinity;for(const p of ordered){if(p.z1!==null){lowest=Math.min(lowest,p.z1,p.z2);highest=Math.max(highest,p.z1,p.z2);}}return {distance:high-low,up,down,known,unknown,lowest:known>0?lowest:null,highest:known>0?highest:null,...estimateWalk(ordered,walkSettings),pieces:ordered};}
-function nearest(t,ll){const sx=111320*Math.cos(ll.lat*toRad),sy=111132, candidates=[];let best=Infinity;for(let i=1;i<t.points.length;i++){const a=t.points[i-1],b=t.points[i],ax=(a[1]-ll.lng)*sx,ay=(a[0]-ll.lat)*sy,dx=(b[1]-a[1])*sx,dy=(b[0]-a[0])*sy;const f=Math.max(0,Math.min(1,-(ax*dx+ay*dy)/(dx*dx+dy*dy||1)));const error=Math.hypot(ax+dx*f,ay+dy*f);if(error<best)best=error;if(error<=Math.min(500,best+15))candidates.push({d:a[2]+(b[2]-a[2])*f,error});}candidates.sort((a,b)=>a.error-b.error);const result=[];for(const c of candidates){if(c.error>best+12||result.length>=8)break;if(result.every(x=>Math.abs(x.d-c.d)>150))result.push(c);}return result;}
+function nearest(t,ll,skipGaps=false){const sx=111320*Math.cos(ll.lat*toRad),sy=111132, candidates=[];let best=Infinity;for(let i=1;i<t.points.length;i++){const a=t.points[i-1],b=t.points[i];if(skipGaps&&b[2]-a[2]>300)continue;const ax=(a[1]-ll.lng)*sx,ay=(a[0]-ll.lat)*sy,dx=(b[1]-a[1])*sx,dy=(b[0]-a[0])*sy;const f=Math.max(0,Math.min(1,-(ax*dx+ay*dy)/(dx*dx+dy*dy||1)));const error=Math.hypot(ax+dx*f,ay+dy*f);if(error<best)best=error;if(error<=Math.min(500,best+15))candidates.push({d:a[2]+(b[2]-a[2])*f,error});}candidates.sort((a,b)=>a.error-b.error);const result=[];for(const c of candidates){if(c.error>best+12||result.length>=8)break;if(result.every(x=>Math.abs(x.d-c.d)>150))result.push(c);}return result;}
 const refs=map._mctRouteLayers;
 const originalMain=refs.main.getLayers(),originalDetour=refs.detour.getLayers();
 const slopePane=map.createPane('mct-slope');slopePane.style.zIndex=470;slopePane.style.pointerEvents='none';
@@ -530,9 +535,9 @@ const controls=el('div',undefined,'mct-elev-form');controls.append(field('ルー
 let track=tracks[0],start=null,end=null,picking=null,fix=null,result=null,selected=null,marks=[],probe=null,options={start:[],end:[]};
 const status=el('div','','mct-elev-status');status.setAttribute('role','status');
 const choiceNodes={};
-function selectRow(key,label){const wrap=el('div',undefined,'mct-elev-point');const text=el('div',label+'：未指定');const choose=button('地図で'+label+'を指定',()=>beginPick(key));const km=el('input');km.type='number';km.min=0;km.max=(track.points.at(-1)[2]/1000).toFixed(3);km.step='0.001';km.placeholder='起点からkm';km.inputMode='decimal';km.setAttribute('aria-label',label+' 起点からの距離 km');const apply=button('kmで設定',()=>{if(km.value.trim()==='')return;const d=Number(km.value)*1000;if(!Number.isFinite(d)||d<0||d>track.points.at(-1)[2]+.5){status.textContent='距離が範囲外です。';return;}setPoint(key,Math.min(d,track.points.at(-1)[2]),[]);});const row=el('div',undefined,'mct-elev-row');row.append(km,apply);const alt=el('select');alt.hidden=true;alt.setAttribute('aria-label',label+'の候補');alt.addEventListener('change',()=>{const c=options[key][Number(alt.value)];if(c)setPoint(key,c.d,options[key]);});wrap.append(text,choose,row,alt);choiceNodes[key]={text,km,alt};return wrap;}
+function selectRow(key,label){const wrap=el('div',undefined,'mct-elev-point');const text=el('div',label+'：未指定');const choose=button('地図で'+label+'を指定',()=>beginPick(key));const km=el('input');km.type='number';km.min=0;km.max=(track.points.at(-1)[2]/1000).toFixed(3);km.step='0.001';km.placeholder='起点からkm';km.inputMode='decimal';km.setAttribute('aria-label',label+' 起点からの距離 km');const apply=button('kmで設定',()=>{if(km.value.trim()==='')return;const d=Number(km.value)*1000;if(!Number.isFinite(d)||d<0||d>track.points.at(-1)[2]+.5){status.textContent='距離が範囲外です。';return;}setPoint(key,Math.min(d,track.points.at(-1)[2]),[]);});const row=el('div',undefined,'mct-elev-row');row.append(km,apply);const alt=el('select');alt.hidden=true;alt.setAttribute('aria-label',label+'の候補');alt.addEventListener('change',()=>{const c=options[key][Number(alt.value)];if(c)setPoint(key,c.d,options[key]);});wrap.append(text,choose);if(key==='start')wrap.append(button('現在地を始点に設定',useGpsStart));wrap.append(row,alt);choiceNodes[key]={text,km,alt};return wrap;}
 const points=el('div',undefined,'mct-elev-form');points.append(selectRow('start','始点'),selectRow('end','終点'));dlg.append(points);
-const misc=el('div',undefined,'mct-elev-row');misc.append(button('全区間を選択',()=>{start=0;end=track.points.at(-1)[2];options={start:[],end:[]};refresh();}),button('始点・終点を逆転',()=>{[start,end]=[end,start];[options.start,options.end]=[options.end,options.start];refresh();}),button('選択を解除',()=>{start=end=null;options={start:[],end:[]};refresh();}));dlg.append(misc,status);
+const misc=el('div',undefined,'mct-elev-row');misc.append(button('全区間を選択',()=>{start=0;end=track.points.at(-1)[2];options={start:[],end:[]};refresh();}),button('始点・終点を逆転',()=>{[start,end]=[end,start];[options.start,options.end]=[options.end,options.start];refresh();}),button('選択を解除',()=>{start=end=null;options={start:[],end:[]};refresh();}));const navToggle=button('区間ナビを非表示',()=>{navEnabled=!navEnabled;updateLocation();});misc.append(navToggle);dlg.append(misc,status);
 const walkPanel=el('details');walkPanel.open=true;walkPanel.className='mct-walk-panel';walkPanel.append(el('summary','歩行時間の計算条件'));
 function walkSelect(items){const select=el('select');for(const [v,l] of items){const o=el('option',l);o.value=v;select.append(o);}return select;}
 function walkNumber(min,max,step){const n=el('input');n.type='number';n.min=min;n.max=max;n.step=step;n.inputMode='decimal';return n;}
@@ -554,16 +559,126 @@ const stats=el('div',undefined,'mct-elev-stats');dlg.append(stats);const chart=e
 const location=el('div','','mct-elev-location');dlg.append(location);const actions=el('div',undefined,'mct-elev-row');const csvButton=button('CSV出力',exportCSV);csvButton.disabled=true;actions.append(csvButton,button('選択区間を地図で確認',()=>{if(selected){dlg.close();map.fitBounds(selected.getBounds(),{padding:[35,35],maxZoom:17});}}));dlg.append(actions);
 dlg.append(el('p','ルート出典：MCTA提供GPX（2026-05-11）。標高出典：国土地理院 標高タイル（基盤地図情報数値標高モデル）DEM5A・5B・5C・10B、約10m間隔で採取・3点中央値。点間300m超・欠損・海面疑いは判定不能。GPX標高は約25mの暫定参考。船・橋・トンネルの歩行面は判定できません。歩行時間は設定された条件での参考推定です。休憩・路面・積雪・通行可否は個別に確認してください。','mct-elev-small'));
 const picker=L.control({position:'topright'});let pickBox,pickText;picker.onAdd=()=>{pickBox=el('div',undefined,'mct-elev-pick');pickBox.hidden=true;pickText=el('div');pickBox.append(pickText,button('選択を中止',()=>finishPick()));L.DomEvent.disableClickPropagation(pickBox);return pickBox;};picker.addTo(map);
-function beginPick(key){if(map._mctSurveyPicking||map._mctBearPicking){status.textContent='先に現地調査・熊情報の地点選択を終了してください。';return;}picking=key;map._mctElevationPicking=true;pickText.textContent=(key==='start'?'始点':'終点')+'：ルート付近をタップ';pickBox.hidden=false;dlg.close();}
-function finishPick(){picking=null;map._mctElevationPicking=false;pickBox.hidden=true;if(!dlg.open)dlg.showModal();drawChart();}
+function beginPick(key){if(map._mctSurveyPicking||map._mctBearPicking){status.textContent='先に現地調査・熊情報の地点選択を終了してください。';return;}picking=key;map._mctElevationPicking=true;pickText.textContent=(key==='start'?'始点':'終点')+'：ルート付近をタップ';pickBox.hidden=false;navBox.hidden=true;dlg.close();}
+function finishPick(){picking=null;map._mctElevationPicking=false;pickBox.hidden=true;if(!dlg.open)dlg.showModal();updateLocation();drawChart();}
 map.on('click',e=>{if(!picking)return;if(map._mctSurveyPicking||map._mctBearPicking){finishPick();return;}const hits=nearest(track,e.latlng);const tol=Math.max(25,Math.min(500,map.distance(e.latlng,map.containerPointToLatLng(map.latLngToContainerPoint(e.latlng).add([24,0])))));if(!hits.length||hits[0].error>tol){pickText.textContent='ルートから離れています。拡大して再選択してください。';return;}const key=picking;setPoint(key,hits[0].d,hits);finishPick();if(hits.length>1)status.textContent='近くに複数のルート位置があります。起点からの距離で候補を選択してください。';});
 function setPoint(key,d,hits){if(key==='start')start=d;else end=d;options[key]=hits;refresh();}
 function refresh(){status.textContent='';for(const key of ['start','end']){const d=key==='start'?start:end,node=choiceNodes[key];node.text.textContent=(key==='start'?'始点':'終点')+'：'+(d===null?'未指定':formatKm(d)+'（'+(elevationAt(track,d)===null?'標高不明':round(elevationAt(track,d)))+'）');node.km.value=d===null?'':(d/1000).toFixed(3);node.km.max=(track.points.at(-1)[2]/1000).toFixed(3);node.alt.replaceChildren();node.alt.hidden=options[key].length<2;for(const [i,c] of options[key].entries()){const o=el('option','候補 '+(i+1)+'：起点から '+formatKm(c.d)+'（タップ差 '+Math.round(c.error)+'m）');o.value=i;o.selected=d!==null&&Math.abs(d-c.d)<.1;node.alt.append(o);}}for(const m of marks)map.removeLayer(m);marks=[];if(selected){map.removeLayer(selected);selected=null;}if(probe){map.removeLayer(probe);probe=null;}for(const [d,l,c] of [[start,'始点','#066eaf'],[end,'終点','#8026a6']])if(d!==null){marks.push(L.circleMarker(pointAt(track,d),{radius:8,color:'#fff',weight:2,fillColor:c,fillOpacity:1,interactive:false,pane:'markerPane'}).addTo(map).bindTooltip(l,{permanent:true,direction:'top'}));}stats.replaceChildren();result=null;chart.hidden=true;chartNote.textContent='';csvButton.disabled=true;if(start!==null&&end!==null&&Math.abs(start-end)>.01){result=summarize(track,start,end);selected=L.polyline(pathBetween(track,start,end),{pane:'mct-elevation-selection',color:'#9d42d0',weight:11,opacity:.65,interactive:false}).addTo(map);const vals=[['水平距離',formatKm(result.distance)],['最低標高',result.lowest===null?'判定不能':round(result.lowest)],['最高標高',result.highest===null?'判定不能':round(result.highest)],['累積上昇（判定可能分）',result.known>0?round(result.up):'判定不能'],['累積下降（判定可能分）',result.known>0?round(result.down):'判定不能'],['推定歩行時間（'+(result.unknown>.01?(walkSettings.unknown==='flat'?'不明区間を仮計算':'判定可能分'):'全区間')+'）',result.hours===null?'判定不能':timeFmt(result.hours)],['休憩（設定値）',walkSettings.rest+' 分'],['休憩込み参考時間',result.totalHours===null?'判定不能':timeFmt(result.totalHours)],['判定不能距離',formatKm(result.unknown)],['標高判定可能率',(100*result.known/result.distance).toFixed(1)+'%']];for(const [l,v] of vals){const b=el('div');b.append(el('small',l),el('strong',v));stats.append(b);}chart.hidden=false;chartNote.textContent=result.unknown>.01?'グラフの灰色部分は判定不能です。上昇・下降には含みません。'+(walkSettings.unknown==='flat'?'時間のみ平地速度で仮計算。':'歩行時間からも除外しています。総所要時間ではありません。'):'グラフをタップすると選択した地点を地図に表示できます。';csvButton.disabled=false;drawChart();}else if(start!==null&&end!==null)status.textContent='異なる２地点を指定してください。';updateLocation();}
 routeSelect.addEventListener('change',()=>{track=byId.get(routeSelect.value);start=end=null;options={start:[],end:[]};refresh();});
 function drawChart(){if(!result||chart.hidden||!dlg.open)return;const w=Math.max(260,chart.clientWidth),h=200,dpr=Math.min(window.devicePixelRatio||1,3);chart.width=w*dpr;chart.height=h*dpr;const ctx=chart.getContext('2d');ctx.scale(dpr,dpr);const pad={l:44,r:12,t:14,b:29},gw=w-pad.l-pad.r,gh=h-pad.t-pad.b;const zs=[];for(const p of result.pieces)if(p.z1!==null)zs.push(p.z1,p.z2);let zmin=Infinity,zmax=-Infinity;for(const z of zs){if(z<zmin)zmin=z;if(z>zmax)zmax=z;}const min=zs.length?Math.floor(zmin/20)*20:0,max=zs.length?Math.max(min+20,Math.ceil(zmax/20)*20):20;const x=d=>pad.l+Math.abs(d-start)/result.distance*gw,y=z=>pad.t+(max-z)/(max-min)*gh;ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.font='11px sans-serif';ctx.textAlign='right';for(let i=0;i<=4;i++){const z=min+(max-min)*i/4;ctx.strokeStyle='#e0e5e8';ctx.beginPath();ctx.moveTo(pad.l,y(z));ctx.lineTo(w-pad.r,y(z));ctx.stroke();ctx.fillStyle='#46525e';ctx.fillText(Math.round(z)+'m',pad.l-4,y(z)+3);}for(const p of result.pieces){const a=x(p.a),b=x(p.b);if(p.z1===null){ctx.fillStyle='#dce0e5';ctx.fillRect(Math.min(a,b),pad.t,Math.max(.7,Math.abs(b-a)),gh);continue;}ctx.strokeStyle='#24734c';ctx.lineWidth=1.8;ctx.beginPath();ctx.moveTo(a,y(p.z1));ctx.lineTo(b,y(p.z2));ctx.stroke();}ctx.fillStyle='#46525e';ctx.textAlign='center';for(let i=0;i<=4;i++){const v=result.distance*i/4;ctx.fillText((v/1000).toFixed(result.distance<1000?2:1)+'km',pad.l+gw*i/4,h-8);}chart._plot={l:pad.l,w:gw};}
 chart.addEventListener('click',e=>{if(!result||!chart._plot)return;const x=e.clientX-chart.getBoundingClientRect().left,f=Math.max(0,Math.min(1,(x-chart._plot.l)/chart._plot.w)),d=start+(end-start)*f,z=elevationAt(track,d);if(probe)map.removeLayer(probe);const ll=pointAt(track,d);probe=L.circleMarker(ll,{radius:7,color:'#fff',weight:2,fillColor:'#873bb3',fillOpacity:1,pane:'markerPane'}).addTo(map).bindTooltip(z===null?'標高不明':round(z),{permanent:true,direction:'bottom'});chartNote.textContent='始点から '+formatKm(Math.abs(d-start))+' ／ '+(z===null?'標高判定不能':'標高 '+round(z))+'。閉じると地図で確認できます。';map.panTo(ll,{animate:false});});window.addEventListener('resize',drawChart);
-function updateLocation(){if(!fix){location.textContent='現在地・残りのアップダウン：地図の「現在地」をONにしてください。';return;}const alt=Number.isFinite(fix.altitude)?'GPS高度 '+round(fix.altitude)+'（端末測位・海抜とは異なる場合あり）':'GPS高度は端末から取得できません';const hits=nearest(track,{lat:fix.lat,lng:fix.lng});const c=hits[0];let text=alt+'。';if(!c||c.error>100||fix.accuracy>100){location.textContent=text+'ルートから離れているか測位精度が低いため残り区間は判定しません。';return;}const z=elevationAt(track,c.d);text+='最寄りルート標高：'+(z===null?'判定不能':round(z))+'（離れ '+Math.round(c.error)+'m）。';if(hits.length>1){location.textContent=text+'分岐・重複区間のため進行位置を一意に判定できません。';return;}if(result&&c.d>=Math.min(start,end)&&c.d<=Math.max(start,end)){const r=summarize(track,c.d,end);text+='終点まで '+formatKm(r.distance)+'／上昇 '+(r.known>0?round(r.up):'判定不能')+'／下降 '+(r.known>0?round(r.down):'判定不能')+'／残り歩行時間 '+(r.hours===null?'判定不能':timeFmt(r.hours))+'（休憩なし、標高判定不能 '+formatKm(r.unknown)+' '+(walkSettings.unknown==='flat'?'を平地速度で仮計算':'を除外')+'）。';}else text+='残りの集計には選択区間内の現在地が必要です。';location.textContent=text;}
-let lastFixAt=0;map.on('mct:gps',e=>{if(!e.fix){fix=null;updateLocation();return;}fix=e.fix;if(Date.now()-lastFixAt>1500){lastFixAt=Date.now();if(dlg.open)updateLocation();}});
+// Live section navigation: uses the selected track and existing walk model.
+function gpsMatch(now=Date.now()){
+ if(!fix)return {error:'地図の「現在地」をONにしてください。'};
+ if(!Number.isFinite(fix.timestamp)||now-fix.timestamp>60000)return {error:'GPSの更新が途絶えています。再測位してください。'};
+ if(!Number.isFinite(fix.accuracy)||fix.accuracy>100)return {error:'GPS測位精度が低いため計算できません。'};
+ const hits=nearest(track,{lat:fix.lat,lng:fix.lng},true),c=hits[0];
+ if(!c||c.error>100)return {error:'選択したルートから100m超離れているか、位置を判定できません。'};
+ if(hits.length>1)return {error:'分岐・重複区間のため現在位置を一意に判定できません。'};
+ return {c};
+}
+function useGpsStart(){const m=gpsMatch();if(m.error){status.textContent=m.error;return;}setPoint('start',m.c.d,[]);navEnabled=true;updateLocation();status.textContent='現在地を始点に設定しました（ルートとの差 約'+Math.round(m.c.error)+'m）。'+(end===null?'終点を指定してください。':'終点を確認してください。');}
+function remainingNav(now=Date.now()){
+ const m=gpsMatch(now);if(m.error)return m;
+ const c=m.c,z=elevationAt(track,c.d);
+ if(!result)return {c,z,error:'始点・終点を指定してください。'};
+ if(c.d<Math.min(start,end)||c.d>Math.max(start,end))return {c,z,error:'現在地が選択区間外です。始点・終点と進行方向を確認してください。'};
+ const r=summarize(track,c.d,end),progress=Math.max(0,Math.min(100,100*Math.abs(c.d-start)/result.distance));
+ const arrived=r.distance<.01;
+ const complete=arrived||(r.hours!==null&&(r.unknown<=.01||walkSettings.unknown==='flat'));
+ const eta=complete?new Date(now+(arrived?0:r.hours)*3600000):null;
+ const etaText=eta?new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(eta):'算出不可';
+ return {c,z,r,progress,arrived,complete,etaText,eta};
+}
+// Local solar approximation (NOAA fractional-year equations, JST; unobstructed horizon).
+function solarTimes(now,lat,lng){
+ const jst=new Date(now+9*3600000),y=jst.getUTCFullYear(),m=jst.getUTCMonth(),d=jst.getUTCDate(),mid=Date.UTC(y,m,d),N=(mid-Date.UTC(y,0,1))/86400000+1,days=(Date.UTC(y+1,0,1)-Date.UTC(y,0,1))/86400000;
+ const g=2*Math.PI/days*(N-1),eq=229.18*(.000075+.001868*Math.cos(g)-.032077*Math.sin(g)-.014615*Math.cos(2*g)-.040849*Math.sin(2*g)),dec=.006918-.399912*Math.cos(g)+.070257*Math.sin(g)-.006758*Math.cos(2*g)+.000907*Math.sin(2*g)-.002697*Math.cos(3*g)+.00148*Math.sin(3*g),p=lat*toRad;
+ const h=(Math.cos(90.833*toRad)-Math.sin(p)*Math.sin(dec))/(Math.cos(p)*Math.cos(dec));if(!Number.isFinite(h)||Math.abs(h)>1)return null;
+ const noon=720-4*lng-eq,delta=4*Math.acos(h)/toRad;return {rise:mid+(noon-delta)*60000,set:mid+(noon+delta)*60000};
+}
+const jstClock=t=>new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(t);
+function daylightStatus(now,eta,here,dest,approx){
+ const a=solarTimes(now,here[0],here[1]),b=solarTimes(now,dest[0],dest[1]);if(!a||!b)return {tone:'warn',text:'日没時刻を計算できません。'};
+ const sunset=Math.min(a.set,b.set),base='日没目安 '+jstClock(sunset)+'（現在地・終点の早い方）';
+ if(now>=sunset)return {tone:'danger',text:base+'／日没時刻を過ぎています。'};
+ if(now<a.rise)return {tone:'danger',text:base+'／現在地は日の出前です。'};
+ if(!eta)return {tone:'warn',text:base+'／到着判定不可（残り時間不明）。'};
+ const minutes=Math.floor((sunset-eta.getTime())/60000),prefix=approx?'（仮計算）':'';
+ if(minutes<0)return {tone:'danger',text:base+'／日没後到着の見込み '+prefix+'（約'+Math.abs(minutes)+'分超過）。'};
+ if(minutes<60)return {tone:'warn',text:base+'／余裕約'+minutes+'分'+prefix+'：到着から日没まで60分未満。'};
+ return {tone:'neutral',text:base+'／余裕約'+minutes+'分'+prefix+'（安全を保証しません）。'};
+}
+// Nearest point on the remaining selected route, clipping segment endpoints to the section.
+// Report proximity to the historical sighting location, not the bear's current location.
+function remainingBearHit(t,from,to,r,radius=1000){
+ const lat=r.latitude,lng=r.longitude;if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)return null;
+ const lo=Math.min(from,to),hi=Math.max(from,to),p=t.points,sx=111320*Math.cos(lat*toRad),sy=111132;let best=null;
+ if(hi-lo<.01)return null;
+ for(let i=Math.max(1,indexAt(p,lo,2));i<p.length&&p[i-1][2]<hi;i++){
+  const a=p[i-1],b=p[i],len=b[2]-a[2];if(len<=0||len>300)continue;
+  const f0=Math.max(0,(lo-a[2])/len),f1=Math.min(1,(hi-a[2])/len);if(f1<f0)continue;
+  const ax=(a[1]-lng)*sx,ay=(a[0]-lat)*sy,dx=(b[1]-a[1])*sx,dy=(b[0]-a[0])*sy;
+  if(Math.min(ax,ax+dx)>radius||Math.max(ax,ax+dx)<-radius||Math.min(ay,ay+dy)>radius||Math.max(ay,ay+dy)<-radius)continue;
+  const f=Math.max(f0,Math.min(f1,-(ax*dx+ay*dy)/(dx*dx+dy*dy||1))),error=Math.hypot(ax+dx*f,ay+dy*f),d=a[2]+f*len;
+  if(error<=radius&&(!best||error<best.error||(error===best.error&&Math.abs(d-from)<best.ahead)))best={error,d,ahead:Math.abs(d-from),record:r};
+ }
+ return best;
+}
+let navBearData={rows:[],at:0},navBearCache=null;
+function recentBearHits(t,from,to,rows,now){
+ const today=new Date(now+9*3600000).toISOString().slice(0,10),dayMs=Date.parse(today+'T00:00:00Z'),out=[];
+ for(const r of rows){const age=(dayMs-Date.parse(r.sighting_date+'T00:00:00Z'))/86400000;if(!Number.isInteger(age)||age<0||age>=3||r.publication_status!=='published'||r.verification!=='確認済み'||!String(r.agency||'').trim()||!['sighting','trace'].includes(r.kind))continue;const hit=remainingBearHit(t,from,to,r);if(hit)out.push(hit);}
+ return out.sort((a,b)=>a.ahead-b.ahead||a.error-b.error);
+}
+function updateNavSafety(now,n){
+ navSun.textContent='';navSun.dataset.tone='neutral';navBearTitle.dataset.tone='neutral';navBearTitle.textContent='熊情報：直近3日・残り区間から1km以内';navBearList.replaceChildren();
+ if(n.error){navSun.textContent='日没・残り区間の判定待ち';navBearTitle.textContent='熊情報：残り区間を判定できません';return;}
+ const s=daylightStatus(now,n.eta,[fix.lat,fix.lng],pointAt(track,end),n.r.unknown>.01);navSun.textContent=s.text;navSun.dataset.tone=s.tone;
+ if(n.arrived){navBearTitle.textContent='熊情報：終点到着（残り区間なし）';return;}
+ if(!navBearData.at||now-navBearData.at>120000){navBearTitle.dataset.tone='warn';navBearTitle.textContent='熊情報：最新データ未取得／更新を確認してください';return;}
+ const today=new Date(now+9*3600000).toISOString().slice(0,10);
+ // Reuse calculations while the matched position is unchanged. Date rollover invalidates the cache.
+ const key=[track.id,n.c.d,end,today,navBearData.at].join('|');if(!navBearCache||navBearCache.key!==key)navBearCache={key,hits:recentBearHits(track,n.c.d,end,navBearData.rows,now)};
+ const hits=navBearCache.hits;navBearTitle.textContent='熊情報：直近3日・残り区間1km以内 '+hits.length+'件';navBearTitle.dataset.tone=hits.length?'danger':'neutral';
+ navBearList.append(el('div','取得 '+jstClock(navBearData.at)+'／地図の表示フィルターとは独立。座標欠落区間は対象外。','mct-nav-safety-note'));
+ if(!hits.length)navBearList.append(el('div','該当する公開情報なし。安全を意味しません。','mct-nav-safety-note'));
+ for(const h of hits.slice(0,5)){const r=h.record,entry=el('div',undefined,'mct-nav-bear-entry');entry.append(el('strong',(r.kind==='trace'?'痕跡':'目撃')+' '+r.sighting_date),el('div',r.title||'地点名なし'),el('div','現在地からルート沿い約 '+formatKm(h.ahead)+' ／ルートから約 '+round(h.error)),button('地図で地点を見る',()=>map.setView([r.latitude,r.longitude],Math.max(15,map.getZoom()))));navBearList.append(entry);}
+ if(hits.length>5)navBearList.append(el('div','先頭5件を表示。残り '+(hits.length-5)+'件。','mct-nav-safety-note'));
+}
+
+let navEnabled=true;
+const navCtl=L.control({position:'bottomleft'});
+const navBox=el('div',undefined,'mct-nav-panel');navBox.hidden=true;
+const navHead=el('div',undefined,'mct-nav-head');const navHide=button('非表示',()=>{navEnabled=false;updateLocation();});navHead.append(el('strong','区間ナビ（参考）'),navHide);
+const navRoute=el('div','','mct-nav-route'),navGrid=el('div',undefined,'mct-nav-grid'),navVals={};
+for(const [k,label] of [['distance','残り距離'],['time','残り歩行時間'],['eta','到着予定（日本時間）'],['up','残り上昇標高']]){const cell=el('div',undefined,'mct-nav-cell'),value=el('strong','—');cell.append(el('small',label),value);navGrid.append(cell);navVals[k]=value;}
+const navProgress=document.createElement('progress');navProgress.className='mct-nav-progress';navProgress.max=100;navProgress.hidden=true;navProgress.setAttribute('aria-label','区間進捗');
+const navStatus=el('div','','mct-nav-status');
+const navSafety=el('div',undefined,'mct-nav-safety'),navSun=el('div'),navBearDetails=el('details'),navBearTitle=el('summary'),navBearList=el('div');navBearDetails.append(navBearTitle,navBearList);navSafety.append(navSun,navBearDetails,el('div','日没は地形・天候・休憩を考慮しない概算。熊情報は過去の確認済み公開記録で、現在の熊の位置ではありません。','mct-nav-safety-note'));navBox.append(navHead,navRoute,navGrid,navProgress,navStatus,navSafety);
+navCtl.onAdd=()=>{L.DomEvent.disableClickPropagation(navBox);L.DomEvent.disableScrollPropagation(navBox);return navBox;};navCtl.addTo(map);
+function updateLocation(){
+ const now=Date.now(),n=remainingNav(now);navBox.hidden=!navEnabled||!result||!!picking;navToggle.textContent=navEnabled?'区間ナビを非表示':'区間ナビを表示';navToggle.setAttribute('aria-pressed',String(navEnabled));
+ updateNavSafety(now,n);
+ navRoute.textContent=track.name+' ／ '+(end===null?'終点未指定':'終点：起点から '+formatKm(end));
+ for(const v of Object.values(navVals))v.textContent='—';navProgress.hidden=true;
+ const alt=fix&&Number.isFinite(fix.altitude)?'GPS高度 '+round(fix.altitude)+'（端末測位）／':'';
+ const z=n.c?'最寄りルート標高 '+(n.z===null?'判定不能':round(n.z))+'（差 約'+Math.round(n.c.error)+'m）。':'';
+ if(n.error){location.textContent=alt+z+n.error;navStatus.textContent=n.error;return;}
+ const r=n.r,partial=r.unknown>.01&&walkSettings.unknown==='exclude',approx=r.unknown>.01&&walkSettings.unknown==='flat';
+ const time=n.arrived?'0時間00分':r.hours===null?'算出不可':timeFmt(r.hours)+(partial?'（一部）':approx?'（仮）':'');
+ const ascent=n.arrived?'0 m':r.known>0?round(r.up)+(r.unknown>.01?'（一部）':''):'判定不能';
+ navVals.distance.textContent=formatKm(r.distance);navVals.time.textContent=time;navVals.eta.textContent=n.etaText+(approx&&n.complete?'（仮）':'');navVals.up.textContent=ascent;
+ navProgress.hidden=false;navProgress.value=n.progress;
+ const caution=partial?'標高不明 '+formatKm(r.unknown)+' を除外。全区間の時間・到着予定は算出できません。':approx?'標高不明 '+formatKm(r.unknown)+' は平地速度で仮計算。通行可否は未確認。':'休憩・路面・通行可否は未反映。';
+ navStatus.textContent='進捗 '+Math.round(n.progress)+'%／測位差 約'+Math.round(n.c.error)+'m。'+caution;
+ location.textContent=alt+z+'終点まで '+formatKm(r.distance)+'／上昇 '+ascent+'／下降 '+(n.arrived?'0 m':r.known>0?round(r.down):'判定不能')+'／残り歩行時間 '+time+'／到着予定 '+n.etaText+'（日本時間・休憩なし）。'+navStatus.textContent;
+}
+let lastFixAt=0,pendingFix=false,staleShown=false;
+map.on('mct:public-bear',e=>{navBearData={rows:Array.isArray(e.rows)?e.rows:[],at:Number.isFinite(e.at)?e.at:0};navBearCache=null;updateLocation();});
+ map.on('mct:gps',e=>{fix=e.fix||null;pendingFix=true;staleShown=false;if(!fix||Date.now()-lastFixAt>=1500){lastFixAt=Date.now();pendingFix=false;updateLocation();}});
+setInterval(()=>{const now=Date.now();if(pendingFix&&now-lastFixAt>=1500){lastFixAt=now;pendingFix=false;updateLocation();}else if(fix&&!staleShown&&now-fix.timestamp>60000){staleShown=true;updateLocation();}},1500);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateLocation();});
 function exportCSV(){if(!result)return;const header=['ルート','始点_km','終点_km','水平距離_km','判定可能距離_km','判定不能距離_km','最低標高_m','最高標高_m','累積上昇_m_判定可能分','累積下降_m_判定可能分','推定歩行時間_分','判定不能区間の仮計算時間_分','休憩_分','休憩込み参考時間_分','ルート基準日','標高出典','計算条件'];const row=[track.name,(start/1000).toFixed(3),(end/1000).toFixed(3),(result.distance/1000).toFixed(3),(result.known/1000).toFixed(3),(result.unknown/1000).toFixed(3),result.lowest===null?'':Math.round(result.lowest),result.highest===null?'':Math.round(result.highest),Math.round(result.up),Math.round(result.down),result.hours===null?'':Math.round(result.hours*60),Math.round(result.unknownHours*60),walkSettings.rest,result.totalHours===null?'':Math.round(result.totalHours*60),'2026-05-11',sourceName(),walkDescription(walkSettings)];const q=v=>'"'+String(v).replaceAll('"','""')+'"';const blob=new Blob(['\ufeff'+[header,row].map(r=>r.map(q).join(',')).join('\r\n')+'\r\n'],{type:'text/csv;charset=utf-8'});const url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download='MCT-elevation-section.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);}
 const ctl=L.control({position:'topright'});let modeButton;ctl.onAdd=()=>{const box=el('div',undefined,'mct-elev-control');const open=button('標高・区間分析',()=>{if(picking){finishPick();return;}if(map._mctBearPicking||map._mctSurveyPicking){alert('先に登録地点の選択を終了してください。');return;}if(!dlg.open)dlg.showModal();updateLocation();drawChart();});modeButton=button('区域別 → 勾配',()=>setMode(mode==='area'?'slope':'area'));modeButton.setAttribute('aria-pressed','false');box.append(open,modeButton);L.DomEvent.disableClickPropagation(box);L.DomEvent.disableScrollPropagation(box);return box;};ctl.addTo(map);refresh();
 function changeSource(v){
@@ -601,7 +716,7 @@ const extra=el('details');extra.append(el('summary','熊の種別・登録機関
 ctl.onAdd=()=>{L.DomEvent.disableClickPropagation(panel);L.DomEvent.disableScrollPropagation(panel);return panel;};ctl.addTo(map);
 let db=null, privateChannel=null, privateUser=null;
 function message(t){status.textContent=t;}
-function clear(){epoch++;resetPlaceSearch();rows={survey:[],bear:[]};access={organizations:[],system_admin:false};map.closePopup();if(editor.open)editor.close();if(list.open)list.close();if(photo.open)photo.close();if(pick){pick=null;map._mctSurveyPicking=false;map._mctBearPicking=false;map.getContainer().style.cursor='';}render();}
+function clear(){epoch++;map.fire('mct:public-bear',{rows:[],at:0});resetPlaceSearch();rows={survey:[],bear:[]};access={organizations:[],system_admin:false};map.closePopup();if(editor.open)editor.close();if(list.open)list.close();if(photo.open)photo.close();if(pick){pick=null;map._mctSurveyPicking=false;map._mctBearPicking=false;map.getContainer().style.cursor='';}render();}
 function requireOK(r){if(r.error)throw Error(r.error.message);return r.data;}
 function orgRole(r){return access.organizations.find(o=>o.id===r.organization_id)?.role;}
 function editable(r){return admin&&!!session&&(orgRole(r)==='manager'||(orgRole(r)==='editor'&&r.created_by===session.user.id&&r.publication_status==='draft'));}
@@ -619,7 +734,7 @@ let photoURL=null,photoSeq=0,photoRecord=null;
 photo.addEventListener('close',()=>{photoSeq++;photoRecord=null;if(photoURL){URL.revokeObjectURL(photoURL);photoURL=null;}photo.replaceChildren();});
 async function openPhoto(r){photoRecord={id:r.id,path:r.photo_path};const seq=++photoSeq;photo.replaceChildren(el('h2','現地写真'),btn('閉じる',()=>photo.close()),el('p','写真を取得中…'));if(!photo.open)photo.showModal();try{const blob=requireOK(await db.storage.from('survey-photos').download(r.photo_path));if(seq!==photoSeq||!photo.open)return;if(photoURL)URL.revokeObjectURL(photoURL);photoURL=URL.createObjectURL(blob);const im=el('img');im.alt='現地調査写真';im.src=photoURL;im.style.cssText='width:100%;max-width:none;display:block';const viewport=el('div');viewport.style.cssText='overflow:auto;max-height:65vh;background:#222';viewport.append(im);let z=1;const zoom=delta=>{z=Math.max(1,Math.min(4,delta));im.style.width=(z*100)+'%';};photo.replaceChildren(el('h2','現地写真'),btn('閉じる',()=>photo.close()),btn('＋',()=>zoom(z*1.5)),btn('−',()=>zoom(z/1.5)),btn('全体表示',()=>zoom(1)),viewport);}catch(e){if(seq===photoSeq&&photo.open)photo.append(el('p','写真取得失敗：'+e.message));}}
 async function fetchAll(table){const arr=[];for(let offset=0;;offset+=500){const a=requireOK(await db.from(table).select('*').order('id').range(offset,offset+499));arr.push(...a);if(a.length<500)return arr;}}
-async function refresh(){if(!db||pick)return;if(admin&&!session){message('ログインしてください');return;}if(loading){queued=true;return;}loading=true;const at=epoch;try{let next;if(admin){const a=requireOK(await db.rpc('mct_my_access'));if(at!==epoch)return;access=a;showActions();if(!a.organizations.length){rows={survey:[],bear:[]};render();message('所属・登録権限がありません');return;}const [survey,bear]=await Promise.all([fetchAll('survey_records'),fetchAll('bear_sightings')]);next={survey,bear};}else next=requireOK(await db.rpc('mct_public_records'));if(at!==epoch)return;if(photoRecord&&!next.survey.some(r=>r.id===photoRecord.id&&r.photo_path===photoRecord.path&&r.publication_status!=='archived'))photo.close();rows=next;lastSync=new Date().toLocaleTimeString('ja-JP');render();message((realtime?'リアルタイム接続':'定期同期')+'／取得 '+lastSync);if(list.open&&!saving)drawList();}catch(e){if(at===epoch){map.closePopup();if(photo.open)photo.close();rows={survey:[],bear:[]};render();message('取得失敗：'+e.message+'（情報未取得）');}}finally{loading=false;if(queued){queued=false;refresh();}}}
+async function refresh(){if(!db||pick)return;if(admin&&!session){message('ログインしてください');return;}if(loading){queued=true;return;}loading=true;const at=epoch;try{let next;if(admin){const a=requireOK(await db.rpc('mct_my_access'));if(at!==epoch)return;access=a;showActions();if(!a.organizations.length){map.fire('mct:public-bear',{rows:[],at:0});rows={survey:[],bear:[]};render();message('所属・登録権限がありません');return;}const [survey,bear,publicResult]=await Promise.all([fetchAll('survey_records'),fetchAll('bear_sightings'),db.rpc('mct_public_records')]);if(at!==epoch)return;next={survey,bear};map.fire('mct:public-bear',publicResult.error?{rows:[],at:0}:{rows:publicResult.data?.bear,at:Array.isArray(publicResult.data?.bear)?Date.now():0});}else {next=requireOK(await db.rpc('mct_public_records'));if(at!==epoch)return;map.fire('mct:public-bear',{rows:next.bear,at:Array.isArray(next.bear)?Date.now():0});}if(at!==epoch)return;if(photoRecord&&!next.survey.some(r=>r.id===photoRecord.id&&r.photo_path===photoRecord.path&&r.publication_status!=='archived'))photo.close();rows=next;lastSync=new Date().toLocaleTimeString('ja-JP');render();message((realtime?'リアルタイム接続':'定期同期')+'／取得 '+lastSync);if(list.open&&!saving)drawList();}catch(e){if(at===epoch){map.fire('mct:public-bear',{rows:[],at:0});map.closePopup();if(photo.open)photo.close();rows={survey:[],bear:[]};render();message('取得失敗：'+e.message+'（情報未取得）');}}finally{loading=false;if(queued){queued=false;refresh();}}}
 function syncPrivate(){if(!admin)return;const id=session?.user.id||null;if(privateUser===id)return;if(privateChannel){db.removeChannel(privateChannel);privateChannel=null;}privateUser=id;if(!id)return;privateChannel=db.channel('mct-admin-update-'+id);for(const table of ['survey_records','bear_sightings'])for(const event of ['INSERT','UPDATE'])privateChannel.on('postgres_changes',{event,schema:'public',table},refresh);privateChannel.subscribe();}
 function subscribe(){if(channel)return;channel=db.channel('mct-public-update-'+(admin?'admin':'view')).on('postgres_changes',{event:'UPDATE',schema:'public',table:'mct_public_revision'},refresh).subscribe(s=>{realtime=s==='SUBSCRIBED';if(s==='SUBSCRIBED')refresh();});}
 function configureLogin(){const f=el('form'),mail=el('input'),pass=el('input'),save=el('button','ログイン','mct-survey-btn primary'),msg=el('p','','ms-status');mail.type='email';mail.required=true;mail.autocomplete='username';mail.placeholder='メールアドレス';pass.type='password';pass.required=true;pass.autocomplete='current-password';pass.placeholder='Map用パスワード';save.type='submit';f.append(el('label','メールアドレス'),mail,el('label','パスワード'),pass,save,btn('閉じる',()=>login.close()),msg);login.append(el('h2','担当者ログイン'),f);f.onsubmit=async e=>{e.preventDefault();save.disabled=true;try{const r=requireOK(await db.auth.signInWithPassword({email:mail.value.trim(),password:pass.value}));pass.value='';session=r.session;login.close();clear();showActions();syncPrivate();refresh();}catch(e){msg.textContent='ログイン失敗：'+e.message;}finally{save.disabled=false;}};}
